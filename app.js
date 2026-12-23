@@ -32,6 +32,52 @@ const answer = i => {
 $('qs').onclick = e => { const b = e.target.closest('button'); if (b) answer(+b.dataset.i); };
 answer(0);
 
+// 이야기 (위아래로 끌어 보기)
+const STORY = [
+  ['2012', '3D디자인과 고등학생', '특성화고에서 3D 디자인을 배웠습니다. 광고 시안을 만들 줄은 이때 몰랐습니다.'],
+  ['2013–2014', '일곱 달 동안 다섯 개를 모았습니다', '포켓몬 말고 자격증입니다. 전산세무, 컴퓨터활용능력, ITQ, GTQ 1급, 전산회계운용사를 땄습니다.'],
+  ['2015', '갑자기 식품생명공학과', '경희대학교에 입학했습니다. 다루는 대상이 입체 도형에서 미생물로 많이 작아졌습니다.'],
+  ['2015–2016 여름', '체스대회 스태프', '유소년 체스선수권대회에서 진행을 도왔고, 이듬해에는 대회 감독도 맡았습니다. 체스 말보다 제가 더 많이 움직였습니다.'],
+  ['2017 봄', '초등학생 세 명의 수학 선생님', '석 달 동안 5학년 아이들에게 방과 후 수학을 가르쳤습니다. 청중은 세 명, 전원 초등학생이었습니다.'],
+  ['2017–2019 겨울', '출근길이 슬로프', '두 번의 겨울을 스키 강사로 보냈습니다. 요즘은 스키 릴스도 만듭니다. 최고 조회수는 2.9만 회입니다.'],
+  ['2019', '전공은 식품, 관심은 마케팅', '스포츠마케팅 동아리와 발표 동아리, 은행 마케팅 대외활동을 함께했습니다. 전공 교수님께는 조금 죄송합니다.'],
+  ['2021–2025', '세균을 세는 회사원', 'SPC삼립에서 품질을 관리했습니다. 세균 수치를 표로 정리해 현장을 설득했고, 수치는 약 30% 줄었습니다.'],
+  ['2026.03', '이제는 클릭을 셉니다', '광고대행사 AE가 됐습니다. 세는 대상은 바뀌었지만, 원본과 맞춰 보는 버릇은 그대로입니다.'],
+  ['2026.10', '제 의견이 밀렸는데 상을 받았습니다', 'FC안양 기획에서 저는 앱부터 만들자고 했고 팀원들은 반대했습니다. 순서를 바꾼 기획안으로 최우수상을 받았습니다.'],
+  ['2026.11', '개발자 아닌데 AI 대회 본선', '상담 AI를 만들어 AI_TOP_100 본선에 갔습니다. 그리고 축하보다 채점을 먼저 했습니다.'],
+  ['다음', '이 칸은 비워 뒀습니다', '카카오에서 채우고 싶습니다.']
+];
+const W = $('wheel');
+W.innerHTML = STORY.map(s => `<li><div><time>${s[0]}</time><b>${s[1]}</b><p>${s[2]}</p></div></li>`).join('');
+const cards = [...W.children];
+let pick = 0;
+const midOf = c => c.offsetTop + c.offsetHeight / 2 - W.clientHeight / 2;
+const paint = () => {
+  const y = W.scrollTop; let best = 0, near = Infinity;
+  cards.forEach((c, i) => { const d = Math.abs(midOf(c) - y); if (d < near) { near = d; best = i; } c.style.setProperty('--f', Math.max(0, 1 - d / c.offsetHeight).toFixed(3)); });
+  pick = best;
+  cards.forEach((c, i) => c.classList.toggle('on', i === pick));
+  $('scount').textContent = `${pick + 1} / ${cards.length}`;
+  $('sup').disabled = pick === 0; $('sdown').disabled = pick === cards.length - 1;
+};
+const turn = n => W.scrollTo({ top: midOf(cards[Math.max(0, Math.min(cards.length - 1, n))]), behavior: calm ? 'auto' : 'smooth' });
+W.addEventListener('scroll', () => requestAnimationFrame(paint), { passive: true });
+$('sup').onclick = () => turn(pick - 1); $('sdown').onclick = () => turn(pick + 1);
+W.onkeydown = e => { const n = { ArrowDown: pick + 1, ArrowUp: pick - 1, Home: 0, End: cards.length - 1 }[e.key]; if (n !== undefined) { e.preventDefault(); turn(n); } };
+// 손가락은 기본 스크롤을 쓰고, 마우스만 직접 끌기를 처리합니다.
+let grab = null;
+W.onpointerdown = e => { if (e.pointerType !== 'mouse' || e.button) return; grab = { y: e.clientY, top: W.scrollTop, moved: false }; W.setPointerCapture(e.pointerId); W.classList.add('drag'); };
+W.onpointermove = e => { if (!grab) return; if (Math.abs(e.clientY - grab.y) > 4) grab.moved = true; W.scrollTop = grab.top - (e.clientY - grab.y); };
+W.onpointerup = W.onpointercancel = e => {
+  if (!grab) return;
+  const moved = grab.moved; grab = null; paint();
+  const hit = cards.findIndex(c => { const r = c.getBoundingClientRect(); return e.clientY >= r.top && e.clientY < r.bottom; });
+  const to = moved || hit < 0 ? pick : hit;
+  W.classList.remove('drag'); turn(to);
+};
+new ResizeObserver(paint).observe(W);
+paint();
+
 // 상담 AI
 $('people').innerHTML = range(10).map(() => '<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="21.5" fill="#fff" stroke="#191919" stroke-width="3"/><circle cx="23" cy="17" r="6.5"/><path d="M11 36a12 11 0 0 1 24 0z"/></svg>').join('');
 const GRADE = [['all', '전체', 30, '30건을 모두 다시 읽고 채점했습니다.'], ['p', '통과', 16, '16건은 필요한 답과 처리를 했습니다.'], ['h', '부분 통과', 10, '10건은 답변이나 처리 일부가 빠졌습니다.'], ['f', '실패', 4, '4건은 확인이나 처리를 제대로 하지 못했습니다.']];
